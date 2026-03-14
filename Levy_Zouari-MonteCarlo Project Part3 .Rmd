@@ -1,0 +1,507 @@
+---
+title: "Projet_Levy_Zouari"
+output: html_document
+date: "2024-10-24"
+---
+
+```{r}
+#QUESTION 3: let's compile the pdf 
+
+f<- function(a,m1,m2,s1,s2,x){
+  f1 <- dnorm(x,m1,s1)
+  f2 <- dnorm(x,m2,s2)
+  f <- (1/(1-a))*(f1-a*f2)
+  return(f)
+}
+```
+```{r}
+##QUESTION 3: we plot the pdf for different values of a :
+
+#first, let's create a vector of values for x to take:
+
+x_values<- seq(-10,10,length.out=10000)
+
+#we set up the values of the other parameters
+
+S1 <- 3
+S2 <- 1
+M1 <- 0
+M2 <- 1
+a_star <- (S2/S1)*exp(-(M2-M1)^2 / (2*S1^2))
+
+#we then draw the graphs
+
+fx_1 <- sapply(x_values,f,a=a_star,m1=M1,m2=M2,s1=S1,s2=S2)
+fx_3 <- sapply(x_values,f,a=0.4,m1=M1,m2=M2,s1=S1,s2=S2)
+fx_4 <- sapply(x_values,f,a=0.2,m1=M1,m2=M2,s1=S1,s2=S2)
+
+plot(x_values,fx_1,main="comparison of f as a function of a",type="l",col="blue")
+lines(x_values,fx_3,type="l",col="purple")
+lines(x_values,fx_4,type="l",col="orange")
+legend("topright",legend=c("a=a_star","a>a star","a<<a_star"),col=c("blue","purple","orange"),lty=1:2)
+abline(h=0,col="black")
+
+#graph s1 and s2 fixed
+a <- 0.2  #value of a
+plot(x_values, f(a, M1, M2, S1, 0.5, x_values), type = "l", col = "blue", ylim = c(-0.02, 0.2),
+     main = "PDF for different values of sigma2", xlab = "x", ylab = "f(x)")
+lines(x_values, f(a, M1, M2, S1, 1, x_values), col = "red")
+lines(x_values, f(a, M1, M2, S1, 2, x_values), col = "green")
+legend("topright", legend = c("sigma2 = 0.5", "sigma2 = 1", "sigma2 = 2"), col = c("blue", "red", "green"), lty= 1)
+
+```
+
+```{r}
+#QUESTION 4: we compile the cdf :
+
+F<-function(a,m1,m2,s1,s2,x){
+  #by linarity of the integral
+  F1 <- pnorm(x,m1,s1)
+  F2 <- pnorm(x,m2,s2)
+  return((1/(1-a))*(F1-a*F2))
+}
+#let's compile the inverse function method :
+#we compile the inverse function with an epsilon margin:
+#we will use the principle of dichotomy
+
+inv_cdf_alg <- function(a,m1,m2,s1,s2,u,epsilon){
+  #we first set our bounds very high/low
+  low <- -100000
+  upp <- 100000
+  while (abs(F(a,m1,m2,s1,s2,(low+upp)/2) - u)>=epsilon/2){
+    #we cut our interval in two
+    mid <- (low+upp)/2
+    #we look whether u is on the right side or the left side and our new interval will be the one where u is 
+    if (u>F(a,m1,m2,s1,s2,mid)){
+      low <-mid
+    }
+    if(u<F(a,m1,m2,s1,s2,mid)){
+      upp <- mid
+    }
+    #at the end we get an interval of epsilon length and we return the center 
+  }
+  return((low+upp)/2)
+}
+
+#we want to create a sample of size p=10000 of this distribution, using the inverse method
+#function. We create a sample of size n of realisations of a uniform law on [0;1]
+
+p<- 10000
+X_sample <-runif(p)
+
+#we then apply our inverse function to our sample for a precision of 10e-3
+
+X_sample <- sapply(X_sample,inv_cdf_alg,a=0.2,m1=0,m2=1,s1=3,s2=1,epsilon=0.001)
+
+#according to the method we did create a sample of random variables following the
+#law of X.
+
+#regarding the tests on our inv_cdf function :
+#we test on 5%,10%,25%,50%,75% and 95% with a precision of 10e-3
+
+F(0.2,1,0,9,1,inv_cdf_alg(0.2,1,0,9,1,.05,0.001))
+F(0.2,1,0,9,1,inv_cdf_alg(0.2,1,0,9,1,.1,0.001))
+F(0.2,1,0,9,1,inv_cdf_alg(0.2,1,0,9,1,.25,0.001))
+F(0.2,1,0,9,1,inv_cdf_alg(0.2,1,0,9,1,.50,0.001))
+F(0.2,1,0,9,1,inv_cdf_alg(0.2,1,0,9,1,.75,0.001))
+F(0.2,1,0,9,1,inv_cdf_alg(0.2,1,0,9,1,.95,0.001))
+
+
+#we get  0.04969226 ; 0.1002235 ; 0.249776 ; 0.5000303 ; 0.7503295 ; 0.9503401 which is good!
+#still, let's graphically check that our inv_cdf function works well 
+
+x_values1 <- seq(0.05,0.95,0.001)
+inv_cdf_values <- sapply(x_values1,inv_cdf_alg,a=0.2,m1=0,m2=1,s1=3,s2=1,epsilon=0.0001)
+x_values2<-seq(-10,10,0.001)
+cdf_values <- sapply(x_values2,F,a=0.2,m1=0,m2=1,s1=3,s2=1)
+
+#for that we plot the cdf and the inverse cdf with the slight change that we plot x=f(y) instead of y=f(x)
+#to see the how inverse function visually matches the cdf's curve
+
+plot(x_values2,cdf_values,main="F and inv_cdf_alg matching",type="l",col="blue")
+lines(inv_cdf_values,x_values1,type="l",col="red")
+legend("topleft",legend=c("inverse cdf","cdf"),col=c("blue","red"),lty=1:2)
+
+#we also found it interesting to see the impact of the precision epsilon so we also plot 
+#the same graph for epsilon =0.01. we can see that the dichotomy method is efficient even
+#when with a low precision 
+
+
+inv_cdf_values2 <- sapply(x_values1,inv_cdf_alg,a=0.2,m1=0,m2=1,s1=3,s2=1,epsilon=0.01)
+plot(x_values2,cdf_values,main="F and inv_cdf_alg matching",type="l",col="blue")
+lines(inv_cdf_values2,x_values1,type="l",col="red")
+legend("topleft",legend=c("inverse cdf","cdf"),col=c("blue","red"),lty=1:2)
+
+
+
+```
+```{r}
+#Question 5:
+
+#let's create a function to create a sample of size n of X .
+
+inv_cdf <- function(n){
+    U <- runif(n, 0.005, 0.995)
+    U<-sapply(U,inv_cdf_alg,a=0.2,m1=0,m2=1,s1=3,s2=1,epsilon=0.001)
+    return(U)
+}
+
+#we create a sample of size 10000 and graphically check it corresponds
+#for that we create a histogram and compare with the density of X
+
+y <- inv_cdf(10000)
+N<- seq(-10,10,length.out=10000)
+N_v<- sapply(N,f,a=0.2,m1=0,m2=1,s1=3,s2=1)
+hist(y,breaks=50,main="verifying the inv_cdf() function",probability=TRUE,xlab="sample of X law", xlim=c(-10, 10),)
+lines(N,N_v,col="red")
+legend("topright","f",col="red",lty=1:2)
+
+```
+```{r}
+
+#QUESTION 7 : we note that f<=(1/(1-a))*f1 which we will call g (we also have a=0.2 by default
+#though we will make a an argument of the functions from now on in prevision of qst 8
+
+g<-function(x){
+    return(dnorm(x,0,3))
+}
+#we directly put M in our g function so we don't have to define it everytime 
+#we then compile the accept reject method 
+
+accept_reject <- function(n,a) {
+    M <- (1/(1-a))
+    X_n <- c() #our final sample 
+    for (i in 1:n) {
+        T <- 0
+        U_t <- runif(1)
+        Y_t <- rnorm(1, 0, 3)
+        alpha_y <- f(a, 0, 1, 3, 1, Y_t) /(M*g(Y_t))
+        while (U_t > alpha_y) {
+            T <- T + 1
+            U_t <- runif(1)
+            Y_t <- rnorm(1, 0, 3)
+            alpha_y <- f(a, 0, 1, 3, 1, Y_t) /(M*g(Y_t)) #we update alpha_y as if we had a sequence Yn of iid rv
+        }
+        X_n <- c(X_n, Y_t)
+    }
+    return(X_n)
+}
+
+#we plot a histogram to compare with our density function f 
+
+y1<- accept_reject(10000,0.2)
+N_v<- sapply(N,f,a=0.2,m1=0,m2=1,s1=3,s2=1)
+hist(y1,breaks=50,main="verifying the accept_reject() function",probability=TRUE,xlab="sample of F distribution")
+lines(N,N_v,col="red")
+legend("topright","f",col="red",lty=1:2)
+
+#let's now compile the empirical acceptance rate :
+#for that we will create a function derived from accept_reject so that it returns 
+#the empirical acceptance rate.
+
+accept_reject_rate <- function(n,a) {
+    M<-1/(1-a)
+    #we do the same method unless this time we don't care about the X_n per se so we don't save them
+    n_generated <- 1 #the number of generated variables of U(0,1) law
+    for (i in 1:n) {
+        T <- 0
+        U_t <- runif(1)
+        n_generated <- n_generated + 1
+        Y_t <- rnorm(1, 0, 3) 
+        alpha_y <- f(a, 0, 1, 3, 1, Y_t) /(M*g(Y_t))
+        while (U_t > alpha_y) {
+            T <- T + 1
+            U_t <- runif(1)
+            n_generated <- n_generated + 1 #we count the number of created U(0,1) variables
+            Y_t <- rnorm(1, 0, 3)
+            alpha_y <- f(a, 0, 1, 3, 1, Y_t) /(M*g(Y_t)) #we update alpha_y as if we had a sequence Yn of iid rv
+        }
+        #the while loop's only purpose is to count the number of runif calls 
+        #so we don't save the X_n
+    }
+    return(n_generated/n)
+}
+
+
+```
+```{r}
+#Question8
+
+accept_reject_rate(10000,0.2)
+accept_reject_rate(10000,0.25)
+accept_reject_rate(10000,0.275)
+accept_reject_rate(10000,0.30)
+#recall that a_star=(S1/S2)*exp(-((M1-M2)^2)/s1^2)
+
+z1 <- accept_reject(10000,0.01)
+z2 <- accept_reject(10000,0.2)
+z3 <- accept_reject(10000,0.310)
+hist(z1,breaks=50,main="accept reject method for a=0.01",probability=TRUE)
+hist(z2,breaks=50,main="accept reject method for a=0.2",probability=TRUE)
+hist(z3,breaks=50,main="accept reject method for a=0.310",probability=TRUE)
+```
+```{r}
+#PART 2
+#question11
+stratified_i <- function(n, D) {
+  t <- (D[1] + D[2]) / 2 
+  i <- where(t)           
+  X_n <- c()
+  if (i == 0) {
+    M <- 1 / Z
+    for (j in 1:n) {
+      T <- 0
+      U_t <- runif(1)
+      Y_t <- rnorm(1, 0, 3)
+      alpha_y <- f(0.2, 0, 1, 3, 1, Y_t) / (M * dnorm(Y_t, 0, 3))
+      while (U_t > alpha_y) {
+        T <- T + 1
+        U_t <- runif(1)
+        Y_t <- rnorm(1, 0, 3)
+        alpha_y <- f(0.2, 0, 1, 3, 1, Y_t) / (M * dnorm(Y_t, 0, 3))
+      }
+      X_n <- c(X_n, Y_t)
+    }
+  }
+  else {  # Cas i != 0
+    M <- g(t) / Z
+    for (j in 1:n) {
+      T <- 0
+      U_t <- runif(1)
+      Y_t <- runif(1, D[1], D[2])
+      alpha_y <- f(0.2, 0, 1, 3, 1, Y_t) / M
+      while (U_t > alpha_y) {
+        T <- T + 1
+        U_t <- runif(1)
+        Y_t <- runif(1, D[1], D[2])
+        alpha_y <- f(0.2, 0, 1, 3, 1, Y_t) / M
+      }
+      X_n <- c(X_n, Y_t)
+    }
+  }
+ 
+  return(X_n)  
+}
+
+stratified <- function(n) {
+  p <- floor(n / (length(partition) - 1))
+  Tn <- c()
+  for (i in 1:(length(partition) - 1)) {
+    Tn <- c(Tn, stratified_i(p, c(partition[i], partition[i + 1])))
+  }
+  return(Tn)  
+}
+```
+
+
+```{r}
+#question15
+empirical_cdf <- function(x,Xn){
+        Fn=0
+        for (i in 1:length(Xn)){
+            if (Xn[i]<=x){
+                Fn<- Fn +1
+            }
+        }
+        return((1/(length(Xn))*Fn))
+    }
+x_v <- seq(-10,10,length.out=10000)
+
+X_100 <- accept_reject(100,0.2)
+X_1000 <- accept_reject(1000,0.2)
+X_10000 <- accept_reject(10000,0.2)
+
+F_100_list <- sapply(x_v,empirical_cdf,Xn=X_100)
+F_1000_list <- sapply(x_v,empirical_cdf,Xn=X_1000)
+F_10000_list <- sapply(x_v,empirical_cdf,Xn=X_10000)
+
+plot(x_v,F_10000_list,type='l',col='blue')
+lines(x_v,sapply(x_v,F,a=0.2,m1=0,m2=1,s1=3,s2=1),type='l',col='red')
+lines(x_v,F_100_list)
+lines(x_v,F_1000_list)
+
+```
+```{r}
+#question17
+ecart <- function(Fn,x){
+  return(abs(F(0.2,0,1,3,1,x)-Fn))
+}
+
+when <- function(epsilon,x){
+  E<- ecart(empirical_cdf(x,X_10000[1:1]),x)
+
+  i<-1
+  while (E > epsilon){
+    i<-i+1
+    E <- ecart(empirical_cdf(x,X_1000[1:i]),x)
+ 
+  }
+  return(i)
+}
+when(0.05,1)
+when(0.05,-15)
+
+```
+```{r}
+#question21
+empirical_quantile <- function(u, Xn) {
+sorted_Xn <- sort(Xn)
+n <- length(Xn)
+for (i in 1:n) {
+if (i / n>= u) {
+return(sorted_Xn [i])
+    }
+  }
+}
+n<-10000
+Xn<- accept_reject(n, a)
+
+u_values <- c(0.001, 0.01, 0.05, 0.5, 0.95, 0.99, 0.999, 0.9999, 0.99999) 
+quantiles <- sapply(u_values, function(u) empirical_quantile(u, Xn))
+quantiles
+
+```
+```{r}
+#question22
+ecart2<- function(u,n){
+E <- abs(inv_cdf_alg(0.2,0,1,3,1,0.5,0.05)-empirical_quantile(u,X_10000[1:n]))
+  return(E)
+}
+
+i<-1
+u<-0.5   #mettre une valeur de u
+E<- ecart2(u,i)
+while (E>0.05){
+  i<- i+1
+  E<- ecart2(u,i)
+}
+print(i)
+```
+```{r}
+#question 24 :
+accept_reject_quantile<-function(q,n){
+  X<- accept_reject(n,a)
+  return(mean(X>=q))
+}
+1-F(a, M1,M2,S1,S2,0.6)
+accept_reject_quantile(0.6,20000)
+
+ecart<- function(n,q){
+  return(abs(accept_reject_quantile(q,n)-(1-F(a, 0,1,3,1,0.6))))
+}
+
+
+```
+```{r}
+#question28
+t<- function(x){
+  return(dcauchy(x,0.5,3))
+}
+
+IS_sampling<-function(u,n){
+  X<- accept_reject(n)
+  S<-0
+  for (i in 1:n){
+    if (X[i]>=u){
+      S<- S+ f(X[i])/t(X[i])
+    }
+  }
+  return(S/n)
+}
+
+confidence_IS<-function(n,eps,q){
+  delta_n<-IS_sampling(q,n)
+  S<-1-F( a, M1, M2, S1, S2,q)*
+  ecart<- abs(accept_reject_quantile(q,n)-(1-F( a, M1, M2, S1, S2,q)))
+  leng <- 2*eps
+  while (abs(ecart-leng/2)/leng >= 0.95){
+    leng <- leng +2*eps
+  }
+  return(leng/2)
+}
+
+
+S_mu_1 <- function(x){
+  return((x-M1)*(g(x)/f(x))/(S1^2))
+} 
+```
+```{r}
+#question31
+
+f1 <- function(x, mu, sigma) {
+  return(dnorm(x, mean = mu, sd = sigma))
+}
+
+f2 <- function(x, mu, sigma) {
+  return(dnorm(x, mean = mu, sd = sigma))
+}
+
+f <- function(x, M1 = 0, S1 = 3, M2 = 1, S2 = 1, a = 0.2) {
+  return(1 / (1 - a) * (f1(x, M1, S1) - a * f2(x, M2, S2)))
+}
+
+
+sim <- function(n, M1 = 0, S1 = 3, M2 = 1, S2 = 1, a = 0.2) {
+  X1 <- rnorm(n, mean = M1, sd = S1)
+  X2 <- rnorm(n, mean = M2, sd = S2)
+  X <- (1 / (1 - a)) * (X1 - X2)
+  return(X)
+}
+
+
+h_function <- function(X, q) {
+  return(ifelse(X >= q, 1, 0))
+}
+
+
+score_function <- function(X, M1, S1, M2, S2, a) {
+  f1 <- (1 / (sqrt(2 * pi) * S1)) * exp(-0.5 * ((X - M1) / S1)^2)
+  f2 <- (1 / (sqrt(2 * pi) * S2)) * exp(-0.5 * ((X - M2) / S2)^2)
+  numerator <- (X - M1) * S1 * f1
+  denominator <- a * f2
+  return(numerator / denominator)
+}
+
+CV_quantile <- function(q, n, epsilon = 0.01, M1 = 0, S1 = 3, M2 = 1, S2 = 1, a = 0.2) {
+  total_samples <- 0
+  all_h <- c()
+  all_s <- c()
+  width <- Inf
+  delta_hat <- 0
+  var_cv <- Inf
+  
+  while (width > epsilon) {
+    X <- sim(n, M1, S1, M2, S2, a)
+    h <- h_function(X, q)
+    s <- score_function(X, M1, S1, M2, S2, a)
+    
+    all_h <- c(all_h, h)
+    all_s <- c(all_s, s)
+    total_samples <- length(all_h)
+    
+    var_h <- var(all_h)
+    var_s <- var(all_s)
+    cov_hs <- cov(all_h, all_s)
+    
+    b <- cov_hs / var_s
+    delta_hat <- mean(all_h - b * all_s)
+    var_cv <- var_h - (cov_hs^2 / var_s)
+    
+    width <- 2 * 1.96 * sqrt(var_cv / total_samples)
+  }
+  
+  conf_interval <- c(delta_hat - 1.96 * sqrt(var_cv / total_samples),
+                     delta_hat + 1.96 * sqrt(var_cv / total_samples))
+  
+  return(list(delta_hat = delta_hat, conf_interval = conf_interval, total_samples = total_samples))
+}
+
+
+result <- CV_quantile(q = 2, n = 10000, epsilon = 0.01)
+print(result)
+
+
+```
+
+
+
